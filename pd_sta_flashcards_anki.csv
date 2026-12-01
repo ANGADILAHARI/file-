@@ -1,0 +1,146 @@
+What is a standard cell?,"Pre-designed, pre-characterized logic block reused by synthesis and P&R.",Cells_and_Libraries
+Three views of a cell?,"Logical (Verilog), timing/power (.lib), physical (LEF/GDS).",Cells_and_Libraries
+"Why fixed height, variable width?","Rows share VDD/VSS rails and sites, so abutment and routing are predictable. Width varies with transistor count and drive.",Cells_and_Libraries
+What does .lib contain?,"PVT operating condition, area, pin caps, function, timing arcs, delay/transition LUTs, internal power, leakage.",Cells_and_Libraries
+.lib hierarchy?,library -> cell -> pin -> timing() -> lookup table. related_pin = controlling pin; timing_type = arc/check type.,Cells_and_Libraries
+cell_rise/cell_fall vs rise_transition/fall_transition?,Propagation delay vs output slew tables.,Cells_and_Libraries
+Why does PrimeTime need .lib?,"Needs characterized delay, constraint, transition and power models per cell/arc.",Cells_and_Libraries
+What is NLDM?,Non-Linear Delay Model: 2-D LUTs indexed by input slew and output load; STA interpolates between points.,Cells_and_Libraries
+Why CCS and LVF?,"CCS models current/waveform more accurately (SI, waveform propagation). LVF adds statistical variation data for POCV.",Cells_and_Libraries
+Tech LEF vs Cell LEF?,"Tech LEF: layers, widths, pitches, vias, sites, grid. Cell LEF: size, origin, pin shapes, class, obstructions (no transistor geometry).",Cells_and_Libraries
+.lib vs LEF in one line?,".lib = timing/power behavior. LEF = size, pin locations, routing blockages.",Cells_and_Libraries
+.lib correct but LEF pin geometry wrong: what breaks?,"Physical connectivity/routing, and possibly extraction/signoff correlation.",Cells_and_Libraries
+Combinational vs sequential arcs?,"Combinational: input->output (e.g. A->Y). Sequential: CLK->Q is a propagation arc; D vs CLK is a setup/hold check, not propagation.",Cells_and_Libraries
+Positive vs negative unate?,Positive: input rise -> output rise (BUF). Negative: input rise -> output fall (INV).,Cells_and_Libraries
+Does every input have an arc to every output?,"No. Depends on function, pin role, sensitization and library modeling.",Cells_and_Libraries
+What does higher drive strength (X1->X8) give and cost?,"Less delay under load, better slew. Costs area, dynamic power, leakage and input cap.",Cells_and_Libraries
+Why can upsizing hurt upstream timing?,"Bigger input cap loads the previous stage, slowing it.",Cells_and_Libraries
+Cell sizing: cell-level or path-level problem?,"Path-level. Size the bottleneck stage, then re-check neighbors and electrical DRC. Strongest cell is not always fastest.",Cells_and_Libraries
+Why does slew matter?,"Slow edges raise cell delay, short-circuit current, SI sensitivity and cause max_transition violations.",Cells_and_Libraries
+How to fix max_transition?,"Check load/fanout/net length; upsize driver, buffer, split fanout, improve routing; then re-check upstream and timing.",Cells_and_Libraries
+What does a driver see as load?,Cload ~ sum(Cpin) + Cwire + effective coupling.,Cells_and_Libraries
+max_capacitance vs max_fanout?,max_cap protects library validity/edge quality. max_fanout is a design rule that ignores wire distance and pin cap (20 near tiny pins != 20 far heavy pins).,Cells_and_Libraries
+LVT / SVT / HVT trade-off?,LVT fast but leaky; SVT balanced; HVT low leakage but slow.,Cells_and_Libraries
+Can HVT->LVT always fix timing?,"No. Hurts leakage, power integrity, and sometimes upstream loading. Too much LVT blows leakage budget.",Cells_and_Libraries
+Role of SDC?,"Describes clocks, I/O timing, exceptions, environment. STA is only as correct as netlist, libs, parasitics and constraints.",SDC_and_Clocks
+Core SDC commands?,"create_clock, set_input_delay, set_output_delay, set_clock_uncertainty, set_false_path, set_multicycle_path, set_clock_groups.",SDC_and_Clocks
+First check before trusting WNS/TNS?,Run check_timing and review unconstrained endpoints.,SDC_and_Clocks
+What is a generated clock?,"Clock derived from a master (divider, PLL, gating). Defining it preserves phase/frequency relation so STA picks correct launch/capture edges.",SDC_and_Clocks
+Why not create_clock on every derived clock?,You may lose the intended phase relationship to the master clock.,SDC_and_Clocks
+Generated clock common mistakes?,"Wrong -source or master, wrong pin/net, wrong divide/multiply factor, missing edges.",SDC_and_Clocks
+Debug sequence for broken generated clock?,"report_clocks, check clock network/latency/propagated state, check_timing -verbose, report_timing -from the clock. Verify object names first.",SDC_and_Clocks
+Source vs network latency?,"Source: delay from reference source to clock definition point (board/package/PLL). Network: on-chip distribution to sink clock pin (ideal pre-CTS, propagated after).",SDC_and_Clocks
+Insertion delay vs skew?,Insertion delay: clock root to sink delay. Skew: difference in arrival between two sinks.,SDC_and_Clocks
+Can low insertion delay guarantee low skew?,"No. Skew is a difference between sink arrivals, not absolute delay.",SDC_and_Clocks
+What is clock uncertainty?,"Margin for jitter, residual skew, modeling uncertainty. Setup uncertainty reduces setup budget; hold uncertainty tightens min-delay requirement.",SDC_and_Clocks
+Uncertainty pitfall?,Do not double-count skew if propagated clocks + explicit skew/variation handling are already used.,SDC_and_Clocks
+What is a false path?,Path never functionally sensitized as a valid timed transfer. Can hide real bugs.,SDC_and_Clocks
+When is set_false_path acceptable?,"Only when proven functionally false (e.g. static config, test-only). Never as a generic fix for bad WNS.",SDC_and_Clocks
+Multicycle path: setup and hold handling?,Move setup to later capture edge (set_multicycle_path 2 -setup) and adjust hold (1 -hold) to avoid artificial hold checks.,SDC_and_Clocks
+Why is MCP an architectural constraint?,Receiving logic must truly allow extra cycles; it is not a timing patch.,SDC_and_Clocks
+Three kinds of clock groups?,"Asynchronous (no deterministic phase), logically exclusive (one clock through a mux per mode), physically exclusive (never coexist).",SDC_and_Clocks
+Why use set_clock_groups?,Expresses domain relationships compactly vs many pairwise false paths. Async crossings still need CDC design (synchronizers/FIFOs).,SDC_and_Clocks
+Exception types and risk?,"False path, multicycle, set_max_delay, set_min_delay, disabled arcs. Wildcards can override specific exceptions.",SDC_and_Clocks
+How to audit exceptions?,report_exceptions -summary / -ignored. Constraints matching zero objects are a silent risk.,SDC_and_Clocks
+Setup path equation idea?,Launch edge + launch latency + Tcq + data delay must arrive before capture edge + capture latency - setup - uncertainty.,"Setup,_Hold_and_Debug"
+Setup slack formula?,Required time - arrival time. Negative = violation.,"Setup,_Hold_and_Debug"
+Hold slack and meaning?,"Arrival - required (conceptually). Negative = data too fast, arrives too soon after capture edge.","Setup,_Hold_and_Debug"
+Setup improves without changing data cells?,"Useful skew / clock optimization, if methodology permits.","Setup,_Hold_and_Debug"
+Is changing clock period a hold fix?,No. Hold is largely frequency-independent in the simple same-clock case.,"Setup,_Hold_and_Debug"
+Setup vs hold: nature and fixes?,"Setup = max-delay problem, fix by speeding data. Hold = min-delay problem, fix by adding data delay.","Setup,_Hold_and_Debug"
+Why can a buffer fix hold but hurt setup?,Adds data delay (helps min delay) while consuming max-delay budget.,"Setup,_Hold_and_Debug"
+Recovery vs removal?,"Async reset/set release checks vs clock edge: recovery like setup, removal like hold. Risk: metastability.","Setup,_Hold_and_Debug"
+STA debug order?,"1) Confirm scenario/constraints/clocks 2) startpoint/endpoint/exceptions 3) split cell vs net delay 4) inspect slew, load, fanout, SI, derates, CPPR.","Setup,_Hold_and_Debug"
+First questions on a violation?,Is it real? Then what component owns the negative slack?,"Setup,_Hold_and_Debug"
+Why MCMM?,Chip must work across modes and PVT/RC conditions; optimizing one scenario breaks others.,MCMM_and_Variation
+What is a scenario?,Mode + corner + constraints/libs/parasitics view.,MCMM_and_Variation
+PVT corners meaning?,"Process (FF/SS/TT, FS/SF), Voltage (low = slower), Temperature (affects mobility, Vt, wire R).",MCMM_and_Variation
+Is there one universal worst temperature?,No. Temperature inversion at advanced nodes can shift worst case.,MCMM_and_Variation
+Typical setup vs hold corner tendency?,"Setup: slow process, low voltage, max RC. Hold: fast process, high voltage, min RC. Not universal; trust signoff scenario definitions.",MCMM_and_Variation
+RC corners?,RCworst/RCbest/typical or Cworst/Cbest. High-R dominates long thin nets; high-C dominates heavily coupled nets.,MCMM_and_Variation
+What is OCV?,On-chip variation: cells/nets on one die see different PVT. Launch/capture paths derated differently (late vs early).,MCMM_and_Variation
+OCV is not what?,Not just switching the whole chip from SS to FF; it is relative on-chip variation.,MCMM_and_Variation
+Derates for setup vs hold?,Setup: late data + unfavorable clock reduce slack. Hold: early data + unfavorable clock reduce slack. e.g. set_timing_derate -late -cell_delay 1.05.,MCMM_and_Variation
+Why AOCV?,"Flat OCV is too pessimistic. AOCV indexes derates by logic depth (and distance): shallow paths get larger derate, deep paths average out.",MCMM_and_Variation
+What is POCV?,"Statistical path variation model (mean +/- sigma), uses LVF sensitivity data; more path-specific and accurate at advanced nodes.",MCMM_and_Variation
+AOCV vs POCV?,"AOCV: table-based, depth/distance derates. POCV: statistical per-arc sigma, less pessimism.",MCMM_and_Variation
+What is CPPR?,Common Path Pessimism Removal: removes double-counted early/late variation on the shared clock trunk.,MCMM_and_Variation
+Why is CPPR not cheating?,The same shared element cannot be both late and early at once.,MCMM_and_Variation
+Is there one worst corner for the whole chip?,"No. Setup, hold, SI, dynamic power, leakage, IR, EM each have different worst cases.",MCMM_and_Variation
+Why does only one corner fail? How to debug?,"Compare libs/PVT, RC, voltage, temp, derates, clocks, uncertainty. Check whether the critical path itself changes; compare incremental cell/net delays.",MCMM_and_Variation
+Endcap cells?,At row edges for well/implant boundary rules. Missing/wrong orientation shows as DRC/well violations.,Physical-Only_and_Low-Power_Cells
+Tap (well tap) cells?,Connect N-well/substrate to supply; control well potential and prevent latch-up. Spacing is foundry-defined; never copy from another node.,Physical-Only_and_Low-Power_Cells
+Tie cells?,Provide constant 1/0 for gate inputs; direct rail tie may violate reliability/ESD rules. May have fanout/distance limits.,Physical-Only_and_Low-Power_Cells
+Filler cells?,"Fill gaps; keep VDD/VSS rail, N-well and implant continuity. Inserted late, may be removed/reinserted around ECO.",Physical-Only_and_Low-Power_Cells
+Decap cells?,"Store local charge to reduce transient droop. Cost: area, leakage, congestion. Place per PI analysis.",Physical-Only_and_Low-Power_Cells
+Spare cells and metal-only ECO?,Pre-placed unused gates/flops. Late logic change using only upper metal/via rerouting avoids base-layer mask change.,Physical-Only_and_Low-Power_Cells
+Isolation cells?,"Clamp signal to defined 0/1 when source domain is powered off, protecting the always-on destination. Powered from a supply that stays on.",Physical-Only_and_Low-Power_Cells
+Level shifters?,Translate between voltage domains. Low-to-high needs amplification; high-to-low may need protection. Location per library/power intent.,Physical-Only_and_Low-Power_Cells
+Isolation vs level shifter?,Isolation handles power-off (floating/unknown). Level shifter handles different voltage levels.,Physical-Only_and_Low-Power_Cells
+Placement checklist for special cells?,"Legal orientation, correct voltage area, supply connection, DRC spacing, density and congestion impact.",Physical-Only_and_Low-Power_Cells
+Power delivery hierarchy?,Bump/pad -> rings/mesh -> straps -> local rails -> cell/macro pins.,Power_Planning_and_Integrity
+Mesh vs ring/strap?,"Mesh: orthogonal upper-metal network, robust but uses routing resources. Ring/strap: rings feed periodic straps down to rails.",Power_Planning_and_Integrity
+Why upper metals for global power?,"Thicker/wider, lower resistance.",Power_Planning_and_Integrity
+Strap pitch and width trade-off?,"Tighter pitch / wider straps = lower resistance, but block signal routing. Balance PI vs congestion.",Power_Planning_and_Integrity
+Why multi-cut vias?,"Lower resistance and better EM margin, subject to spacing/enclosure.",Power_Planning_and_Integrity
+Power domain types?,"Always-on, switchable, high/low voltage islands. Crossings need isolation/level shifting/retention.",Power_Planning_and_Integrity
+What does UPF define?,"Power intent: domains, supply nets/sets, switches, isolation, retention, power states. Flows into power-aware synthesis/P&R/verification.",Power_Planning_and_Integrity
+Static vs dynamic IR drop?,"Static: average current through resistive grid (Vdrop = I x R). Dynamic: transient droop from simultaneous switching, affected by decap/package.",Power_Planning_and_Integrity
+Root causes of IR drop?,"High current density, long resistive path, weak strap pitch/width, insufficient vias, localized macro demand.",Power_Planning_and_Integrity
+How to fix IR drop?,"Strengthen path to source, add parallel metal/vias, adjust placement/activity, add decap (dynamic).",Power_Planning_and_Integrity
+What is electromigration?,"Metal atoms move under high current density, forming voids/hillocks, leading to open/short. Via EM is critical too.",Power_Planning_and_Integrity
+EM fixes?,"Wider metal, more parallel paths, more via arrays, better current distribution.",Power_Planning_and_Integrity
+Power grid hotspot flow?,Analyze IR/EM -> map hotspot -> trace current path -> inspect strap/via/bump/macro connectivity -> reinforce -> re-run. Watch congestion side effects.,Power_Planning_and_Integrity
+Parasitic components?,"Resistance, ground capacitance, coupling capacitance.",Parasitics_and_SI
+Wire resistance formula and implication?,"R = rho x L / A. Long thin wires = high R; use higher/wider layers, buffering, shorter placement distance.",Parasitics_and_SI
+Ground vs coupling capacitance?,Ground C: relative to substrate/planes. Coupling C grows with long parallel runs and tight spacing; causes crosstalk.,Parasitics_and_SI
+Aggressor and victim?,Victim = net analyzed; aggressor neighbors alter its delay/noise.,Parasitics_and_SI
+Opposite vs same direction switching?,"Opposite: increases effective coupling, slows victim. Same: reduces it, speeds victim.",Parasitics_and_SI
+Extraction flow?,Routed layout + RC tech files -> StarRC -> SPEF -> annotated into PrimeTime.,Parasitics_and_SI
+SPEF structure?,"Header/units, name map, ports, then per net: *D_NET, *CONN, *CAP, *RES, *END.",Parasitics_and_SI
+Why does SPEF name mismatch matter?,Names must match STA netlist mapping or parasitics fail to annotate (missing coverage).,Parasitics_and_SI
+Why do post-route numbers move?,"Early estimates (wire-load/placement/global route) lack final layers, vias, detours, coupling; cell-dominated paths can become net-dominated.",Parasitics_and_SI
+Pre-layout timing limits?,"Exact signoff correlation impossible: pin access, detours, final layers and coupling unknown.",Parasitics_and_SI
+Extraction debug checks?,"Design revision, extraction corner, units, name mapping, net coverage, coupling mode; compare net geometry vs extracted R/C.",Parasitics_and_SI
+Timing closure loop?,Analyze -> classify -> root cause -> choose ECO -> implement -> re-analyze -> check side effects. Fix systemic issues first.,Timing_Closure_and_ECO
+Upsizing costs?,"Area, dynamic power, leakage, input cap (and upstream load).",Timing_Closure_and_ECO
+When to downsize cells?,"In positive-slack, electrically safe regions to recover power/area. Risk: slew, setup, transition margins.",Timing_Closure_and_ECO
+Buffer insertion benefits and costs?,"Partitions cap/wire length for long/high-fanout nets. Adds delay, area, power, routing; placement matters as much as count.",Timing_Closure_and_ECO
+When to remove buffers?,"Short nets, light fanout, over-buffering after ECO/route. Re-check transition, cap, fanout, setup/hold.",Timing_Closure_and_ECO
+VT swapping usage?,"Speed-up: HVT->SVT->LVT on critical cells. Leakage recovery: LVT->SVT/HVT on slack paths. Use fewest swaps; recheck leakage, IR, MCMM.",Timing_Closure_and_ECO
+Logic restructuring?,e.g. serial AND chain -> balanced tree to reduce depth. Must keep functional equivalence; late ECO limited by spare cells.,Timing_Closure_and_ECO
+Timing vs congestion loop?,Aggressive upsizing/buffering -> congestion -> detours -> more RC -> worse timing -> more buffers.,Timing_Closure_and_ECO
+Timing vs power goal?,"Meet timing with minimum power/area cost, not maximum slack everywhere.",Timing_Closure_and_ECO
+Setup ECO techniques?,"Upsize weak driver, LVT swap, buffer long net, reduce fanout, shorten route/layer; restructure/clone/pin swap; useful skew. Choose by cell-vs-net delay.",Timing_Closure_and_ECO
+Hold ECO techniques?,"Delay/hold cells, buffers, downsizing, VT change, controlled detour. Place near capture side to avoid slowing shared launch paths.",Timing_Closure_and_ECO
+ECO side effects to verify?,"Setup/hold/recovery/removal in all scenarios; transition/cap/fanout; congestion, legalization, DRC, antenna; power, IR/EM, SI.",Timing_Closure_and_ECO
+Case study: -180 ps closure steps?,"Cell 420 ps, net 310 ps. Route/driver move (~-110), NAND HVT X1->SVT X2 (~60 net gain), buffer last branch (+55) -> ~+5 ps, then re-check hold/IR/power.",Timing_Closure_and_ECO
+ECO types?,"Functional (changes logic), timing (same function), metal-only (spare cells/interconnect only).",Timing_Closure_and_ECO
+ECO flow?,Identify change -> implement -> legalize/route -> update extraction -> STA/SI -> DRC/LVS -> equivalence/formal.,Timing_Closure_and_ECO
+Physical signoff flow?,Final route -> extraction -> STA/SI -> DRC -> LVS -> antenna -> IR/EM -> DFM/fill -> tapeout checks.,Signoff
+What is the antenna effect?,"Plasma charge collects on long floating metal and can damage thin gate oxide during fabrication, even if the circuit is fine in operation.",Signoff
+Antenna fixes?,"Antenna diode, jumper to higher metal (layer hopping), reroute, earlier diffusion connection.",Signoff
+What does DRC check?,"Layout geometry vs foundry rules: width, spacing, enclosure, end-of-line, via, density. Do not waive unless methodology documents it.",Signoff
+What does LVS check?,"Extracted layout connectivity/devices match the schematic/netlist. Errors: open, short, swapped pins, missing device, bulk/power mapping.",Signoff
+Why can one short cause hundreds of LVS errors?,It merges nets and alters connectivity for many devices/pins. Start with first meaningful mismatch.,Signoff
+Why metal fill and DFM?,"Density windows for planarization/uniformity; DFM adds via redundancy and litho-friendly routing. Fill changes coupling/ground C, so use fill-aware extraction.",Signoff
+IR/EM signoff inputs?,"Final extracted grid, package/bump, realistic activity/current models, correct temperature/voltage.",Signoff
+SI signoff: delta delay vs noise?,"Delta delay: aggressor speeds/slows victim. Noise: quiet victim gets coupled pulse. Fixes: spacing, shielding, layer move, shorter parallel run, stronger victim driver.",Signoff
+Timing signoff checklist?,"Final netlist, signoff libs, propagated clocks, final SPEF, SDC/UPF, variation. Checks: setup/hold, recovery/removal, max tran/cap/fanout, min pulse width, clock gating, SI, CPPR, all MCMM.",Signoff
+Sanity checks before tapeout?,"No unexpected unconstrained endpoints, no ideal clocks, exception report reviewed (check_timing -verbose, report_analysis_coverage).",Signoff
+Tapeout readiness?,"DRC/LVS/antenna clean, fill done, PG verified, STA/SI clean, IR/EM in limits, power intent verified, database frozen, waivers documented. A configuration-control problem too.",Signoff
+Useful Linux file/search commands?,"find . -name ""*.rpt"" -mtime -1; du -sh run_* | sort -h; grep -R ""VIOLATED"" reports/; tail -100 run.log.",Linux_and_Tcl
+"grep, awk, sed roles?",grep: search reports (-n -i -E -A/-B/-C). awk: extract columns/filter numbers. sed/find/xargs: batch edit/locate files.,Linux_and_Tcl
+Log debugging triage?,"Check last 50-200 lines, grep error|fatal|license|killed, confirm exit status ($?), timestamps.",Linux_and_Tcl
+Run hygiene?,"Separate input/config/output dirs, timestamp runs, record tool version, license, PDK path, host/queue, command line, git hash.",Linux_and_Tcl
+Tcl basics?,"set var value; $var expands; [cmd] substitutes; foreach, if, while, catch; expr for math; proc for reusable code.",Linux_and_Tcl
+Classic Synopsys Tcl interview trap?,"Collections (get_cells/get_pins...) are tool objects, not plain Tcl lists. Use foreach_in_collection, sizeof_collection, get_object_name.",Linux_and_Tcl
+Tcl report automation pattern?,"Query -> validate object count -> iterate -> read attributes -> write deterministic report. Use catch, close files, error if clocks/scenarios missing.",Linux_and_Tcl
+get_timing_paths usage?,"Iterate with foreach_in_collection, get_attribute slack and endpoint, write to file.",Linux_and_Tcl
+PrimeTime high-value reports?,"report_timing (nets, transition, cap, derate, full_clock_expanded), report_clocks, check_timing, report_exceptions, analysis coverage.",Interview_Playbook
+ICC2/Fusion physical debug mindset?,"Placement: utilization, congestion, legalization, density, macro channels. Routing: detours, layers, vias, high-fanout, DRC hotspots, clock routes. report_qor, report_congestion.",Interview_Playbook
+Case: setup -250 ps after route?,Verify scenario/constraints; split net vs cell delay. Net: detour/congestion/load. Cell: slew/VT/size/logic depth.,Interview_Playbook
+Case: hold explosion after CTS?,"Check propagated clocks/skew, min corner/derates, whether hold fixing was deferred pre-CTS; localize delay near capture.",Interview_Playbook
+Case: timing clean but chip fails signoff?,"Unconstrained paths, wrong clock groups, missing parasitics/SI, power intent, IR drop, recovery/removal, DRC/LVS/antenna.",Interview_Playbook
+Best answer structure?,Observation -> hypothesis -> report/check -> root cause -> smallest fix -> side-effect verification.,Interview_Playbook
+Interview answer formula?,"What -> Why -> How -> Impact -> Debug -> Verification. Explain trade-offs, not memorized definitions.",Interview_Playbook
